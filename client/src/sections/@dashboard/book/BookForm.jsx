@@ -21,6 +21,7 @@ import PropTypes from "prop-types";
 import axios from "axios";
 import toast from "react-hot-toast";
 import {useEffect, useState} from "react";
+import { styled } from "@mui/material/styles";
 import Iconify from "../../../components/iconify";
 
 const BookForm = ({
@@ -82,6 +83,41 @@ const BookForm = ({
     borderRadius: '20px',
     boxShadow: 16,
     p: 2,
+  };
+
+  // Styled image for preview to match BookPage layout
+  const StyledPreviewImage = styled('img')({
+    top: 0,
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    position: 'absolute'
+  });
+
+  const [previewUrl, setPreviewUrl] = useState(book.photoUrl || "");
+
+  // When book prop changes (e.g. when editing), update preview
+  useEffect(() => {
+    setPreviewUrl(book.photoUrl || "");
+  }, [book.photoUrl]);
+
+  // Handle file selection and convert to base64 to store in book.photoUrl
+  const handleFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result;
+      // store base64 data URL in book.photoUrl for immediate preview and keep File for upload
+      setBook({...book, photoUrl: base64, photoFile: file});
+      setPreviewUrl(base64);
+    };
+    reader.onerror = (err) => {
+      console.error('Error reading file', err);
+      toast.error('Failed to read image file');
+    };
+    reader.readAsDataURL(file);
   };
 
 
@@ -167,8 +203,25 @@ const BookForm = ({
                     type="file"
                     accept="image/jpeg, image/png"
                     hidden
+                    onChange={handleFileChange}
                   />
                 </Button>
+
+                {/* preview area - keep same aspect ratio as BookPage (pt: '80%') */}
+                <Box sx={{pt: '80%', position: 'relative', mt: 2, bgcolor: 'grey.50'}}>
+                  {previewUrl ? (
+                    <StyledPreviewImage
+                      alt={book.name}
+                      src={previewUrl}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/assets/illustrations/default-book.svg';
+                      }}
+                    />
+                  ) : (
+                    <img alt="no-cover" src="/assets/illustrations/default-book.svg" style={{position: 'absolute', top: 0, width: '100%', height: '100%', objectFit: 'cover'}} />
+                  )}
+                </Box>
 
                 <br/>
                 <Box textAlign="center" paddingBottom={2}>

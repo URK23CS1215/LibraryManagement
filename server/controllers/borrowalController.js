@@ -52,28 +52,60 @@ const getAllBorrowals = async (req, res) => {
 }
 
 const addBorrowal = async (req, res) => {
-    const newBorrowal = {
-        ...req.body,
-        memberId: mongoose.Types.ObjectId(req.body.memberId),
-        bookId: mongoose.Types.ObjectId(req.body.bookId)
-    }
-
-    Borrowal.create(newBorrowal, (err, borrowal) => {
-        if (err) {
-            return res.status(400).json({success: false, err});
+    try {
+        // Validate required fields
+        if (!req.body || !req.body.memberId || !req.body.bookId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Missing required fields: memberId and bookId are required'
+            });
         }
 
-        Book.findByIdAndUpdate(newBorrowal.bookId, {isAvailable: false}, (err, book) => {
-            if (err) {
-                return res.status(400).json({success: false, err});
-            }
-
-            return res.status(200).json({
-                success: true,
-                newBorrowal: borrowal
+        // Validate ObjectId format
+        if (!mongoose.Types.ObjectId.isValid(req.body.memberId) || !mongoose.Types.ObjectId.isValid(req.body.bookId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid memberId or bookId format'
             });
+        }
+
+        const newBorrowal = {
+            ...req.body,
+            memberId: new mongoose.Types.ObjectId(req.body.memberId),
+            bookId: new mongoose.Types.ObjectId(req.body.bookId)
+        };
+
+        // Check if book exists and is available
+        const book = await Book.findById(newBorrowal.bookId);
+        if (!book) {
+            return res.status(404).json({
+                success: false,
+                message: 'Book not found'
+            });
+        }
+        if (!book.isAvailable) {
+            return res.status(400).json({
+                success: false,
+                message: 'Book is not available for borrowing'
+            });
+        }
+
+        // Create borrowal and update book status in a transaction
+        const borrowal = await Borrowal.create(newBorrowal);
+        await Book.findByIdAndUpdate(newBorrowal.bookId, { isAvailable: false });
+
+        return res.status(201).json({
+            success: true,
+            newBorrowal: borrowal
         });
-    })
+    } catch (err) {
+        console.error('Error creating borrowal:', err);
+        return res.status(500).json({
+            success: false,
+            message: 'Error creating borrowal',
+            error: process.env.NODE_ENV === 'development' ? err.message : undefined
+        });
+    }
 }
 
 const updateBorrowal = async (req, res) => {

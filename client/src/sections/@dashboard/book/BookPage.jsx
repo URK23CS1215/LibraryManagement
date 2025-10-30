@@ -67,6 +67,30 @@ const BookPage = () => {
   }
 
   const addBook = () => {
+    console.log('Sending book:', book);
+    // If a file was selected, send multipart/form-data
+    if (book.photoFile) {
+      const form = new FormData();
+      Object.keys(book).forEach((key) => {
+        if (key === 'photoFile') return; // handled separately
+        if (book[key] !== undefined && book[key] !== null) form.append(key, book[key]);
+      });
+      form.append('photo', book.photoFile);
+      axios.post(apiUrl(routes.BOOK, methods.POST), form, { headers: { 'Content-Type': 'multipart/form-data' } })
+        .then((response) => {
+          toast.success("Book added");
+          console.log(response.data);
+          handleCloseModal();
+          getAllBooks();
+          clearForm();
+        })
+        .catch((error) => {
+          console.log(error);
+          toast.error("Something went wrong, please try again")
+        });
+      return;
+    }
+
     axios.post(apiUrl(routes.BOOK, methods.POST), book)
       .then((response) => {
         toast.success("Book added");
@@ -82,6 +106,29 @@ const BookPage = () => {
   }
 
   const updateBook = () => {
+    if (book.photoFile) {
+      const form = new FormData();
+      Object.keys(book).forEach((key) => {
+        if (key === 'photoFile') return;
+        if (book[key] !== undefined && book[key] !== null) form.append(key, book[key]);
+      });
+      form.append('photo', book.photoFile);
+      axios.put(apiUrl(routes.BOOK, methods.PUT, selectedBookId), form, { headers: { 'Content-Type': 'multipart/form-data' } })
+        .then((response) => {
+          toast.success("Book updated");
+          console.log(response.data);
+          handleCloseModal();
+          handleCloseMenu();
+          getAllBooks();
+          clearForm();
+        })
+        .catch((error) => {
+          console.log(error);
+          toast.error("Something went wrong, please try again")
+        });
+      return;
+    }
+
     axios.put(apiUrl(routes.BOOK, methods.PUT, selectedBookId), book)
       .then((response) => {
         toast.success("Book updated");
@@ -181,7 +228,7 @@ const BookPage = () => {
             {books.map((book) => (
               <Grid key={book._id} item xs={12} sm={6} md={4}>
                 <Card>
-                  <Box sx={{pt: '80%', position: 'relative'}}>
+                  <Box sx={{pt: '80%', position: 'relative', bgcolor: 'grey.50'}}>
                     <Label
                       variant="filled"
                       sx={{
@@ -218,7 +265,15 @@ const BookPage = () => {
                     </Label>}
 
 
-                    <StyledBookImage alt={book.name} src={book.photoUrl}/>
+                    <StyledBookImage
+                      alt={book.name}
+                      src={book.photoUrl || '/assets/illustrations/default-book.svg'}
+                      onError={(e) => {
+                        // if loading fails, use the default placeholder
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/assets/illustrations/default-book.svg';
+                      }}
+                    />
                   </Box>
 
                   <Stack spacing={1} sx={{p: 2}}>
